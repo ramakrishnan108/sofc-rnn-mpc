@@ -1,5 +1,8 @@
 """Generate APRBS training, validation and test data from the first-principles model."""
-import os, time
+
+import os
+import time
+
 import numpy as np
 from sofcmpc.sofc_model import SOFCParams
 from sofcmpc.data_generation import generate_dataset

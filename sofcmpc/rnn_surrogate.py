@@ -1,4 +1,5 @@
 """GRU surrogate of the SOFC model: MLP encoder (initial state) + GRU + MLP output head."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -10,13 +11,19 @@ class GRUSurrogate(nn.Module):
     def __init__(self, n_x=2, n_u=2, n_y=4, hidden=64, layers=1):
         super().__init__()
         self.hidden, self.layers = hidden, layers
-        self.enc = nn.Sequential(nn.Linear(n_x, hidden), nn.Tanh(),
-                                 nn.Linear(hidden, hidden * layers), nn.Tanh())
+        self.enc = nn.Sequential(
+            nn.Linear(n_x, hidden), nn.Tanh(), nn.Linear(hidden, hidden * layers), nn.Tanh()
+        )
         self.gru = nn.GRU(n_u, hidden, layers, batch_first=True)
-        self.head = nn.Sequential(nn.Linear(hidden, hidden), nn.Tanh(),
-                                  nn.Linear(hidden, n_y))
-        for name, n in [("x_mu", n_x), ("x_sd", n_x), ("u_lb", n_u),
-                        ("u_ub", n_u), ("y_mu", n_y), ("y_sd", n_y)]:
+        self.head = nn.Sequential(nn.Linear(hidden, hidden), nn.Tanh(), nn.Linear(hidden, n_y))
+        for name, n in [
+            ("x_mu", n_x),
+            ("x_sd", n_x),
+            ("u_lb", n_u),
+            ("u_ub", n_u),
+            ("y_mu", n_y),
+            ("y_sd", n_y),
+        ]:
             self.register_buffer(name, torch.zeros(n))
 
     def set_normalisation(self, X0, U_lb, U_ub, Y):
@@ -46,20 +53,27 @@ def make_windows(data, H=20, stride=5):
     n_steps = U.shape[1]
     for k in range(0, n_steps - H + 1, stride):
         x0 = X0 if k == 0 else Y[:, k - 1, :2]
-        xs.append(x0); us.append(U[:, k:k + H]); ys.append(Y[:, k:k + H])
+        xs.append(x0)
+        us.append(U[:, k : k + H])
+        ys.append(Y[:, k : k + H])
     return np.concatenate(xs), np.concatenate(us), np.concatenate(ys)
 
 
 def train(model, train_w, val_w, epochs=60, batch=256, lr=2e-3, seed=0, log=print):
     torch.manual_seed(seed)
-    to_t = lambda a: torch.as_tensor(a, dtype=torch.float32)
+
+    def to_t(a):
+        return torch.as_tensor(a, dtype=torch.float32)
+
     x_tr, u_tr, y_tr = map(to_t, train_w)
     x_va, u_va, y_va = map(to_t, val_w)
 
     def norm(x, u, y):
-        return ((x - model.x_mu) / model.x_sd,
-                (u - model.u_lb) / (model.u_ub - model.u_lb),
-                (y - model.y_mu) / model.y_sd)
+        return (
+            (x - model.x_mu) / model.x_sd,
+            (u - model.u_lb) / (model.u_ub - model.u_lb),
+            (y - model.y_mu) / model.y_sd,
+        )
 
     x_tr, u_tr, y_tr = norm(x_tr, u_tr, y_tr)
     x_va, u_va, y_va = norm(x_va, u_va, y_va)
@@ -73,10 +87,11 @@ def train(model, train_w, val_w, epochs=60, batch=256, lr=2e-3, seed=0, log=prin
         perm = torch.randperm(n)
         tot = 0.0
         for s in range(0, n, batch):
-            idx = perm[s:s + batch]
+            idx = perm[s : s + batch]
             pred = model.forward_norm(x_tr[idx], u_tr[idx])
             loss = nn.functional.mse_loss(pred, y_tr[idx])
-            opt.zero_grad(); loss.backward()
+            opt.zero_grad()
+            loss.backward()
             nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             opt.step()
             tot += loss.item() * len(idx)

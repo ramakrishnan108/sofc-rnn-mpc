@@ -1,44 +1,45 @@
 """Dynamic first-principles model of a planar SOFC with a dusty-gas porous anode."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 import numpy as np
 
-R = 8.314          # J/(mol K)
-F = 96485.0        # C/mol
-P0 = 101325.0      # Pa
-M_H2, M_H2O = 2.016e-3, 18.015e-3   # kg/mol
+R = 8.314  # J/(mol K)
+F = 96485.0  # C/mol
+P0 = 101325.0  # Pa
+M_H2, M_H2O = 2.016e-3, 18.015e-3  # kg/mol
 
 
 @dataclass
 class SOFCParams:
     # geometry / cell
-    A_cell: float = 0.01          # m^2
-    L_an: float = 1.0e-3          # m
+    A_cell: float = 0.01  # m^2
+    L_an: float = 1.0e-3  # m
     eps: float = 0.30
     tau: float = 5.0
-    r_pore: float = 0.5e-6        # m
-    mu_gas: float = 3.0e-5        # Pa s
+    r_pore: float = 0.5e-6  # m
+    mu_gas: float = 3.0e-5  # Pa s
     # feed / operating
-    p_op: float = P0              # Pa
+    p_op: float = P0  # Pa
     x_in: float = 0.97
     x_O2: float = 0.21
     # electrochemistry
-    i0_an: float = 5300.0         # A/m^2
-    i0_ca: float = 2000.0         # A/m^2
-    ASR0: float = 1.5e-5          # Ohm m^2
-    Ea_ohm: float = 80e3          # J/mol
-    T_ref: float = 1073.0         # K
-    E_tn: float = 1.285           # V
+    i0_an: float = 5300.0  # A/m^2
+    i0_ca: float = 2000.0  # A/m^2
+    ASR0: float = 1.5e-5  # Ohm m^2
+    Ea_ohm: float = 80e3  # J/mol
+    T_ref: float = 1073.0  # K
+    E_tn: float = 1.285  # V
     # lumped dynamics
-    NV_ch: float = 6.0e-3         # mol
-    Mcp: float = 150.0            # J/K
-    hA: float = 0.60              # W/K
-    T_amb: float = 1023.0         # K
+    NV_ch: float = 6.0e-3  # mol
+    Mcp: float = 150.0  # J/K
+    hA: float = 0.60  # W/K
+    T_amb: float = 1023.0  # K
     # numerics
     nz: int = 20
-    dt_int: float = 0.5           # s
-    dt_s: float = 5.0             # s
+    dt_int: float = 0.5  # s
+    dt_s: float = 5.0  # s
     # input bounds [i (A/m^2), F_in (mol/s)]
     u_lb: np.ndarray = field(default_factory=lambda: np.array([1000.0, 1.5e-4]))
     u_ub: np.ndarray = field(default_factory=lambda: np.array([9000.0, 1.2e-3]))
@@ -47,8 +48,12 @@ class SOFCParams:
 def binary_diffusivity(T, p):
     vH2, vH2O = 7.07, 12.7
     MA, MB = 2.016, 18.015
-    return 1.013e-2 * T**1.75 * np.sqrt(1 / MA + 1 / MB) / (
-        p * (vH2 ** (1 / 3) + vH2O ** (1 / 3)) ** 2)
+    return (
+        1.013e-2
+        * T**1.75
+        * np.sqrt(1 / MA + 1 / MB)
+        / (p * (vH2 ** (1 / 3) + vH2O ** (1 / 3)) ** 2)
+    )
 
 
 def knudsen_diffusivity(T, M, r_pore):
@@ -57,9 +62,9 @@ def knudsen_diffusivity(T, M, r_pore):
 
 def dgm_anode(x_ch, T, i, prm: SOFCParams):
     """Binary H2/H2O dusty-gas model across the anode; returns (x_H2 at TPB, p at TPB)."""
-    x_ch, T, i = np.broadcast_arrays(np.asarray(x_ch, float),
-                                     np.asarray(T, float),
-                                     np.asarray(i, float))
+    x_ch, T, i = np.broadcast_arrays(
+        np.asarray(x_ch, float), np.asarray(T, float), np.asarray(i, float)
+    )
     fe = prm.eps / prm.tau
     D12 = fe * binary_diffusivity(T, prm.p_op)
     DK1 = fe * knudsen_diffusivity(T, M_H2, prm.r_pore)
@@ -108,9 +113,15 @@ def cell_voltage(x_ch, T, i, prm: SOFCParams, return_parts: bool = False):
     eta_ohm = i * ASR
     V = E_tpb - eta_a - eta_c - eta_ohm
     if return_parts:
-        return V, dict(x_tpb=x_tpb, E_bulk=E_bulk, E_tpb=E_tpb,
-                       eta_conc=E_bulk - E_tpb, eta_a=eta_a,
-                       eta_c=eta_c, eta_ohm=eta_ohm)
+        return V, dict(
+            x_tpb=x_tpb,
+            E_bulk=E_bulk,
+            E_tpb=E_tpb,
+            eta_conc=E_bulk - E_tpb,
+            eta_a=eta_a,
+            eta_c=eta_c,
+            eta_ohm=eta_ohm,
+        )
     return V, x_tpb
 
 

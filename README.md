@@ -24,6 +24,9 @@ Surrogate accuracy on unseen test trajectories: R² ≥ 0.9998 for composition, 
 
 ```bash
 pip install -r requirements.txt
+python run_all.py                 # steps 0-3 in order (see options below)
+
+# or one step at a time:
 python 00_operating_envelope.py   # steady operating map
 python 01_generate_data.py        # simulation data
 python 02_train_rnn.py            # train and test the GRU surrogate
@@ -31,7 +34,7 @@ python 03_closed_loop.py          # baseline vs GRU-MPC
 python 04_fp_mpc_benchmark.py     # first-principles MPC benchmark (slow, checkpointed)
 ```
 
-A trained model is included (`results/gru_surrogate.pt`), so `03_closed_loop.py` runs without steps 1–2.
+A trained model is included (`results/gru_surrogate.pt`), so `03_closed_loop.py` runs without steps 1–2. `python run_all.py --skip-training` uses it; `python run_all.py --with-fp` adds the slow benchmark.
 
 ## Repository
 
@@ -40,6 +43,7 @@ sofcmpc/sofc_model.py       first-principles SOFC model (DGM anode)
 sofcmpc/data_generation.py  APRBS excitation
 sofcmpc/rnn_surrogate.py    GRU surrogate and training
 sofcmpc/mpc.py              MPC with GRU or first-principles predictor
+run_all.py                  runs the steps in order
 report/                     two-page technical report
 ```
 

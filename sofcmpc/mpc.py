@@ -1,4 +1,5 @@
 """Move-blocked MPC with soft constraints; GRU or first-principles predictor."""
+
 from __future__ import annotations
 
 import time
@@ -12,12 +13,12 @@ from .sofc_model import SOFCParams, simulate, F
 
 @dataclass
 class MPCConfig:
-    H: int = 20                # steps (100 s)
+    H: int = 20  # steps (100 s)
     n_blocks: int = 5
-    T_max: float = 1100.0      # K
+    T_max: float = 1100.0  # K
     xtpb_min: float = 0.10
     U_max: float = 0.85
-    P_s: float = 1.0           # W
+    P_s: float = 1.0  # W
     w_fuel: float = 1.0
     w_du: float = 0.5
     rho: float = 50.0
@@ -39,12 +40,15 @@ class _CostMixin:
         T, V, xt = Y[..., 1], Y[..., 2], Y[..., 3]
         P = i * V * prm.A_cell
         Uf = i * prm.A_cell / (2 * F) / (Fin * prm.x_in)
-        relu = (lambda a: torch.clamp(a, min=0)) if lib is torch else (lambda a: np.maximum(a, 0))
+        if lib is torch:
+            relu = lambda a: torch.clamp(a, min=0)  # noqa: E731
+        else:
+            relu = lambda a: np.maximum(a, 0)  # noqa: E731
         du = un[..., 1:, :] - un[..., :-1, :]
         du0 = un[..., 0, :] - u_prev_n
         J = (((P - P_ref) / c.P_s) ** 2).sum(-1)
         J = J + c.w_fuel * un[..., 1].sum(-1)
-        J = J + c.w_du * ((du ** 2).sum((-1, -2)) + (du0 ** 2).sum(-1))
+        J = J + c.w_du * ((du**2).sum((-1, -2)) + (du0**2).sum(-1))
         J = J + c.rho * ((relu(T - c.T_max) / 1.0) ** 2).sum(-1)
         J = J + c.rho * ((relu(c.xtpb_min - xt) / 0.01) ** 2).sum(-1)
         J = J + c.rho * ((relu(Uf - c.U_max) / 0.01) ** 2).sum(-1)
@@ -94,10 +98,15 @@ class MPC:
         if self.z is None:
             self.z = np.tile(u_prev_n, c.n_blocks)
         t0 = time.perf_counter()
-        res = minimize(self.pred.cost_and_grad, self.z, args=(x, u_prev_n, P_ref),
-                       jac=True, method="L-BFGS-B",
-                       bounds=[(0.0, 1.0)] * self.z.size,
-                       options=dict(maxiter=c.maxiter))
+        res = minimize(
+            self.pred.cost_and_grad,
+            self.z,
+            args=(x, u_prev_n, P_ref),
+            jac=True,
+            method="L-BFGS-B",
+            bounds=[(0.0, 1.0)] * self.z.size,
+            options=dict(maxiter=c.maxiter),
+        )
         dt = time.perf_counter() - t0
         self.z = res.x
         u0 = prm.u_lb + res.x[:2] * (prm.u_ub - prm.u_lb)
